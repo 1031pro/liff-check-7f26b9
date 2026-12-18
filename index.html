@@ -1,1 +1,75 @@
-<!doctype html><html lang="ja"><meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>接続確認</title><p>検証用の接続を準備しています。</p></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>LINE 接続確認</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef5f2;color:#183d35;font:16px/1.8 system-ui,sans-serif}
+main{margin:7vh auto;max-width:31rem;background:white;padding:clamp(20px,6vw,36px);border-radius:18px}
+h1{font-size:24px;margin:0 0 10px}p{margin:8px 0 18px}small{color:#526b63}
+dl{margin:24px 0}div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #dfeae6;padding:12px 0}
+dd{margin:0;color:#11654d;font-weight:600}button{background:#176553;color:white;width:100%;border:0;border-radius:10px;font:inherit;padding:12px;cursor:pointer}
+button:disabled{opacity:.65}#status{font-weight:600} @media(max-width:500px){main{margin:16px 10px}}
+</style>
+</head>
+<body><main>
+<small>開発者専用</small>
+<h1>LINE 接続確認</h1>
+<p>予約の登録や変更、メッセージの送信は行いません。</p>
+<dl>
+<div><dt>LINE 本人確認</dt><dd id="user">未確認</dd></div>
+<div><dt>予約設定の読み取り</dt><dd id="settings">未確認</dd></div>
+<div><dt>カレンダーの読み取り</dt><dd id="calendar">未確認</dd></div>
+<div><dt>完了メッセージの生成</dt><dd id="template">未確認</dd></div>
+<div><dt>予約受付</dt><dd id="off">未確認</dd></div>
+</dl>
+<p id="status" role="status">LINEに接続しています…</p>
+<button id="run" hidden>接続を確認する</button>
+</main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const btn=el('run');
+const tell=s=>el('status').textContent=s;
+async function init(){
+ try{
+  await liff.init({liffId:'2013277075-SGd6BgDH'});
+  btn.hidden=false;
+  if(!liff.isLoggedIn()){
+    tell('検証者のLINEアカウントでログインしてください。');
+    btn.textContent='LINEログイン';
+    btn.onclick=()=>liff.login({redirectUri:'https://1031pro.github.io/liff-check-7f26b9/'});
+  }else{
+    btn.onclick=check;
+    await check();
+  }
+ }catch{tell('LINEを初期化できませんでした。LIFFのリンクから開き直してください。');}
+}
+async function check(){
+ btn.disabled=true;
+ for(const dd of document.querySelectorAll('dd'))dd.textContent='未確認';
+ tell('本人確認と読み取りを確認しています…');
+ try{
+  const token=liff.getIDToken();
+  if(!token){tell('LINEにログインし直してください。');return;}
+  const result=await fetch('https://script.google.com/macros/s/AKfycbwdrhrZWaVzwedfEoZW7yV02rTD07RUhhT9xv-MRE_d8weqCuXysjh5nooduA0WrEdA/exec',{
+    method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
+    body:JSON.stringify({action:'check',token}),signal:AbortSignal.timeout(40000)
+  });
+  if(!result.ok)throw Error();
+  const data=await result.json();
+  if(data.error==='denied'){tell('検証者として確認できませんでした。開発者用アカウントをご確認ください。');return;}
+  if(data.error||data.send!==false)throw Error();
+  el('user').textContent='確認済み';
+  for(const k of ['calendar','settings','template'])el(k).textContent=data[k]?'正常':'要確認';
+  el('off').textContent=data.off?'停止中':'要確認';
+  tell(data.calendar&&data.settings&&data.template&&data.off?'接続を確認しました。':'設定をご確認ください。');
+ }catch{tell('接続を確認できませんでした。時間をおいて再度お試しください。');}
+ finally{btn.disabled=false;btn.textContent='再確認する';}
+}
+init();
+</script></body></html>

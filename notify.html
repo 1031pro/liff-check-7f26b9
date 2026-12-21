@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>予約通知の登録</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#172623;font:16px/1.8 "Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;background:#f2f5f4}
+main{max-width:480px;margin:6vh auto;padding:26px;background:white;border-radius:18px}
+h1{font-size:23px;margin:0 0 16px}
+p{margin:0 0 15px}
+small{display:block;font-size:14px;color:#50645e}
+button{width:100%;border:0;border-radius:10px;background:#007552;color:white;line-height:1.5;font-family:inherit;font-size:16px;font-weight:bold;padding:16px 6px;cursor:pointer}
+button:disabled{opacity:.65}
+#status:not(:empty){padding:12px;background:#edf8f2;border-radius:10px}
+output{display:block;font:700 28px/1.5 monospace;letter-spacing:.07em;color:#006349}
+@media(max-width:510px){main{margin:22px 12px;padding:20px}}
+</style>
+</head>
+<body><main>
+<h1>予約通知の登録</h1>
+<section id="start">
+<p>新しい予約のお知らせを受け取るご本人のLINEでお進みください。</p>
+<p>「このLINEで登録を申請」を押すと、通知先の確認のためにLINEの内部識別子をお預かりします。</p>
+<small>申請後、表示される受付番号をココナラのトークルームでお知らせください。</small>
+</section>
+<section hidden id="done">
+<p>通知先の登録申請を受け付けました。</p>
+<p>受付番号<output id="code"></output></p>
+<p>この受付番号をココナラのトークルームでお知らせください。番号の照合後に通知先の登録が完了します。</p>
+</section>
+<p id="status" role="status">LINEを確認しています…</p>
+<button id="go" hidden>このLINEで登録を申請</button>
+</main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const $=id=>document.getElementById(id),go=$('go');
+function tell(msg){$('status').textContent=msg;}
+async function sendRequest(){
+ go.disabled=true;tell('登録申請を確認しています…');
+ try{
+  const token=liff.getIDToken();
+  if(!token)throw Error();
+  const r=await fetch('https://script.google.com/macros/s/AKfycbzoVoBGjHC7eUl7TYQa2En49_VFeBg1Li5TNGsKU_DKznqzotirGhWlxLvogzu1tuq2/exec',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',body:JSON.stringify({action:'request-notifications',token}),signal:AbortSignal.timeout(40000)});
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  if(data.error==='developer'){tell('開発者のアカウントは通知先に登録できません。');go.hidden=true;return;}
+  if(data.error==='closed'){tell('現在は申請を受け付けていません。ココナラのトークルームでお知らせください。');go.hidden=true;return;}
+  if(!/^[0-9A-F]{8}$/.test(data.receipt||''))throw Error();
+  $('code').textContent=data.receipt;$('start').hidden=true;$('done').hidden=false;go.hidden=true;tell('');
+ }catch{tell('申請を確認できませんでした。LINEで開き直しても進めない場合は、ココナラでお知らせください。');}
+ finally{go.disabled=false;}
+}
+async function init(){
+ try{
+  await liff.init({liffId:'2013277075-ZJzA4JIe'});
+  if(!liff.isLoggedIn()){
+   go.textContent='LINEログイン';go.onclick=()=>liff.login({redirectUri:'https://1031pro.github.io/liff-check-7f26b9/notify.html'});
+  }else{go.onclick=sendRequest;}
+  tell('');go.hidden=false;
+ }catch{tell('LINEに接続できませんでした。トークルームに記載のリンクから開き直してください。');}
+}
+init();
+</script></body></html>
